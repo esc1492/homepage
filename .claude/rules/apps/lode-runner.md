@@ -149,8 +149,9 @@ C64 판 Lode Runner(1983, Brøderbund)를 분석해 재현한 클라이언트 �
   찾을 수 없으므로, 상태를 확인하려면 module 안에 임시 훅을 두었다가 지우십시오
 - **헤더(공유 내비)의 사운드 아이콘으로 끄고 켭니다** (2026-11-17). 그 토글은 **opt-in** 방식이라
   `[data-site-nav]` 에 `data-sound="1"` 을 둔 페이지만 문 아이콘 왼쪽에 그려집니다 — 지금은 로드
-  러너 하나라 다른 페이지에는 영향이 없습니다. 페이지는 `window.siteNav.onSoundChange(fn)` 로
-  콜백을 받아 `bgm`·`SFX` 전부의 `muted` 를 바꿉니다 (음량 값은 그대로라 다시 켜면 원래 음량)
+  러너·테트리스가 씁니다(테트리스는 Next.js 라 `renderNav({ sound })` 로 opt-in). 페이지는
+  `window.siteNav.onSoundChange(fn)` 로 콜백을 받아 `bgm`·`SFX` 전부의 `muted` 를 바꿉니다
+  (음량 값은 그대로라 다시 켜면 원래 음량). `onSoundChange` 는 **해지 함수**를 돌려줍니다
 - ⚠️ `applyLoggedIn` 이 내비를 다시 그리므로 아이콘 상태는 module 변수(`soundOn`)가 들고 있어야
   합니다. 페이지 쪽 상태를 DOM 클래스에서 읽어 오게 만들면 재렌더 뒤 초기화됩니다
 - 경로는 다른 자산과 같이 **절대 경로**(`/lode-runner/audio/...`)입니다. 빌드가 없어 재빌드도 없습니다

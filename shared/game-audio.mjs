@@ -17,7 +17,7 @@ export function useGameAudio({ sounds, themeFile = null }) {
   const sfxRef = useRef(null);
   const themeRef = useRef(null);
   const enabledRef = useRef(true);
-  const [enabled, setEnabled] = useState(true);
+  const [enabled, setEnabledState] = useState(true);
 
   useEffect(() => {
     const sfx = {};
@@ -94,14 +94,19 @@ export function useGameAudio({ sounds, themeFile = null }) {
     themeRef.current?.pause();
   }, []);
 
+  /** @param {boolean} next */
+  const setEnabled = useCallback((next) => {
+    enabledRef.current = next;
+    setEnabledState(next);
+    if (!next) themeRef.current?.pause();
+  }, []);
+
   /** @returns {boolean} 토글 후의 활성화 상태 */
   const toggle = useCallback(() => {
     const next = !enabledRef.current;
-    enabledRef.current = next;
     setEnabled(next);
-    if (!next) themeRef.current?.pause();
     return next;
-  }, []);
+  }, [setEnabled]);
 
-  return { enabled, play, unlock, startTheme, stopTheme, toggle };
+  return { enabled, play, unlock, startTheme, stopTheme, setEnabled, toggle };
 }

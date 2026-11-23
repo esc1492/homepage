@@ -32,7 +32,16 @@ export default function TetrisGame() {
   const statusRef = useRef(state.status);
   const needsDrawRef = useRef(true);
 
-  const { enabled: soundEnabled, play, startTheme, stopTheme, toggle } = useAudio();
+  const { play, startTheme, stopTheme, setEnabled } = useAudio();
+
+  // 헤더(공유 내비)의 사운드 아이콘으로 BGM·효과음을 끄고 켭니다. 다시 켤 때 게임 중이면
+  // 테마곡을 처음부터 재생합니다.
+  useEffect(() => {
+    return window.siteNav?.onSoundChange((on) => {
+      setEnabled(on);
+      if (on && statusRef.current === 'playing') startTheme();
+    });
+  }, [setEnabled, startTheme]);
 
   // reducer 는 표현 이벤트를 돌려주고, 여기서 사운드로 매핑합니다.
   // 상태 갱신과 같은 동작에서 처리하므로 이전 상태와 diff 할 필요가 없습니다.
@@ -138,11 +147,6 @@ export default function TetrisGame() {
     startTheme(); // 사용자 제스처 안에서 바로 재생해야 자동재생 정책을 통과합니다
   };
 
-  const handleToggleSound = () => {
-    const nextEnabled = toggle();
-    if (nextEnabled && isPlaying) startTheme();
-  };
-
   return (
     <div className="app">
       <div className="board-column">
@@ -164,16 +168,6 @@ export default function TetrisGame() {
           <div className="panel-label">다음</div>
           <canvas ref={nextRef} className="next" />
         </div>
-
-        <button
-          type="button"
-          className="btn-sound"
-          onClick={handleToggleSound}
-          aria-pressed={soundEnabled}
-          title={soundEnabled ? '소리 끄기' : '소리 켜기'}
-        >
-          {soundEnabled ? '♫' : '♫ MUTE'}
-        </button>
 
         <button type="button" className="btn-start" onClick={handleStart}>
           {START_LABEL[state.status]}

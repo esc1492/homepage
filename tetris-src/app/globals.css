@@ -112,22 +112,6 @@ canvas.next {
   background: var(--btn-hover);
 }
 
-.btn-sound {
-  width: 100%;
-  padding: 5px;
-  font-size: 12px;
-  cursor: pointer;
-  border-radius: 6px;
-  border: 1px solid var(--btn-border);
-  background: var(--panel);
-  color: #aaaaaa;
-  margin-bottom: 4px;
-}
-
-.btn-sound[aria-pressed='false'] {
-  color: var(--text-faint);
-}
-
 .controls {
   width: 100%;
   display: flex;
@@ -180,8 +164,7 @@ canvas.next {
 
 /* 원본에는 없던 키보드 포커스 표시 — 버튼만 있는 화면이라 필요합니다. */
 .ctrl-btn:focus-visible,
-.btn-start:focus-visible,
-.btn-sound:focus-visible {
+.btn-start:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }

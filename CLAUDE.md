@@ -99,9 +99,10 @@ Korean-language personal start page (시작 페이지) with weather and todo lis
   실행됩니다. JS 의 `setTimeout(…, 200)` 과 CSS 의 `transition: transform 0.2s` 를 맞춰야 합니다.
   `rotate` 로 돌리면 원근으로 그린 문짝이 틀 밖으로 나가 어색하므로 `scaleX` 를 씁니다.
   홈 `.nav` 의 문은 포커스 모드 토글이라 열린 문이 곧바로 닫힌 문으로 바뀌어 애니메이션이 잘리므로 넣지 않았습니다
-- **사운드 아이콘은 opt-in 입니다** (2026-11-17) — `[data-site-nav]` 에 `data-sound="1"` 을 둔
-  페이지에만 **문 아이콘 왼쪽**에 그려집니다. 지금은 로드 러너뿐입니다. 페이지는
-  `window.siteNav.onSoundChange(fn)` 으로 토글을 받고, 아이콘 상태는 module 변수가 들고 있어
+- **사운드 아이콘은 opt-in 입니다** (2026-11-17) — 정적 페이지는 `[data-site-nav]` 에
+  `data-sound="1"` 을, Next.js 앱은 `renderNav({ sound })` 를 줘야 **문 아이콘 왼쪽**에
+  그려집니다. 지금은 로드 러너·테트리스입니다. 페이지는 `window.siteNav.onSoundChange(fn)`
+  으로 토글을 받고(해지 함수를 돌려줍니다), 아이콘 상태는 module 변수가 들고 있어
   `setLoggedIn` 재렌더에도 유지됩니다
 - **팔레트 아이콘도 opt-in 입니다** (2026-11-17) — `data-palette="1"` 을 둔 페이지에만 **사운드
   아이콘 왼쪽**에 그려집니다(지금은 로드 러너). 누르면 `.mono` 가 붙어 물감 세 점이 검정이 되고,

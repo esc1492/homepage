@@ -12,7 +12,7 @@
 
 const MOUNT_SELECTOR = '[data-site-nav]';
 
-/** 사운드 토글은 opt-in 한 페이지(지금은 로드 러너)만 씁니다. 초기값은 켜짐입니다. */
+/** 사운드 토글은 opt-in 한 페이지(로드 러너·테트리스)만 씁니다. 초기값은 켜짐입니다. */
 let soundOn = true;
 const soundListeners = [];
 
@@ -27,6 +27,11 @@ export function navViewModel({ loggedIn = false } = {}) {
     iconTitle: loggedIn ? '로그인됨' : '로그인 상태',
     iconAria: loggedIn ? '로그인됨' : '로그인하지 않음',
   };
+}
+
+/** 지금 사운드가 켜져 있는지. React 쪽 SiteNav 가 첫 렌더에 아이콘을 그릴 때 씁니다. */
+export function getSoundOn() {
+  return soundOn;
 }
 
 /** 사운드 토글 상태 → 표시 값. */
@@ -251,9 +256,15 @@ export function bindNav(root) {
 /**
  * 사운드 상태가 바뀔 때 호출될 콜백을 등록합니다. 아이콘을 그리지 않은 페이지는
  * 등록할 일이 없고, 등록하지 않아도 아이콘 자체는 정상 동작합니다.
+ * @returns {() => void} 해지 함수 — React effect cleanup 에서 씁니다.
  */
 export function onSoundChange(fn) {
-  if (typeof fn === 'function') soundListeners.push(fn);
+  if (typeof fn !== 'function') return () => {};
+  soundListeners.push(fn);
+  return () => {
+    const index = soundListeners.indexOf(fn);
+    if (index >= 0) soundListeners.splice(index, 1);
+  };
 }
 
 function applySound(root, on) {

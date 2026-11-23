@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { SITE_MENU, navSoundView, navPaletteView, navViewModel, renderNav } from './sitenav.mjs';
+import { SITE_MENU, getSoundOn, navSoundView, navPaletteView, navViewModel, onSoundChange, renderNav } from './sitenav.mjs';
 
 test('로그아웃 상태: muted 아이콘과 상태 title', () => {
   const view = navViewModel({ loggedIn: false });
@@ -111,4 +111,11 @@ test('사운드 상태에 따라 class·title·aria-pressed 가 바뀐다', () =
   const html = renderNav({ loggedIn: false, sound: false });
   assert.match(html, /class="sitenav-sound muted"/);
   assert.match(html, /aria-pressed="false"/);
+});
+
+test('getSoundOn 은 기본적으로 켜짐이고, onSoundChange 는 해지 함수를 돌려준다', () => {
+  assert.equal(getSoundOn(), true);
+  const off = onSoundChange(() => {});
+  assert.equal(typeof off, 'function');
+  assert.doesNotThrow(() => off());
 });
