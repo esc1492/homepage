@@ -32,9 +32,11 @@ Korean-language personal start page (시작 페이지) with weather and todo lis
 
 바로가기 '학습 → 영단어' 항목으로 **VOCA(영단어 학습)** 를 같은 사이트의 `/voca` 경로에서 엽니다 (`api/voca.js` 서버 함수 + `voca/index.html` 정적 UI). Streamlit 판(`voca/app.py`)을 Vercel 로 옮긴 것입니다.
 
+바로가기 'MQTT' 항목으로 **ESP32-S3 센서 대시보드**를 같은 사이트의 `/mqtt` 경로에서 엽니다 (`api/mqtt-ingest.js` 서버 함수 + `server/mqtt-core.mjs` 검증 + `mqtt/` 정적 UI). 라즈베리파이가 MQTT 배치 JSON을 POST하면 Supabase Realtime 으로 즉시 표시합니다.
+
 ## 앱별 상세 문서
 
-앱 10종의 상세(설계 요점 · 이전 이력 · 함정 · 환경변수 · 파일 구조)는 `.claude/rules/apps/<앱>.md` 에
+앱 11종의 상세(설계 요점 · 이전 이력 · 함정 · 환경변수 · 파일 구조)는 `.claude/rules/apps/<앱>.md` 에
 있습니다. `paths` frontmatter 로 범위가 지정되어 있어 **그 앱의 파일을 열 때만** 로드됩니다(항상
 로드되는 것은 각 앱의 요약 카드입니다). 해당 앱을 수정하기 전에 rules 파일을 먼저 읽으십시오.
 
@@ -54,6 +56,7 @@ Korean-language personal start page (시작 페이지) with weather and todo lis
   - `/voca`·`/voca/*`도 같습니다
   - `/sudoku`·`/sudoku/*`도 같습니다
   - `/lode-runner`·`/lode-runner/*`도 같습니다
+  - `/mqtt`·`/mqtt/*`도 같습니다
   - `rewrites`는 파일시스템 조회 **이후**에 적용되므로 `/tetris/_next/...` 같은 실제 자산은 가로채이지 않습니다
     - 이 성질 때문에 **없는 경로도 200 이 나옵니다** — `/voca/app.py` 는 404 가 아니라 `/voca/index` 로 폴백한 HTML(200)입니다. 배포에 실렸는지 확인할 때 상태 코드만 보면 오판합니다. 본문·`content-length` 를 확실히 없는 경로와 대조하십시오 (2026-09-23 실제로 오판할 뻔했습니다)
     - `/album/`(슬래시)은 `/album` 으로 **308 리다이렉트**됩니다 (`cleanUrls`). `curl` 은 기본적으로 리다이렉트를 따라가지 않으므로 **`-L` 없이 확인하면 빈 응답을 검사하고 "미반영"으로 오판**합니다 (2026-10-11 실제로 오판했습니다)
@@ -63,7 +66,7 @@ Korean-language personal start page (시작 페이지) with weather and todo lis
   - `minesweeper-src/` 는 2026-10-08 에 뒤늦게 추가했습니다 — 빠져 있는 동안 소스가 `/minesweeper-src/...` 로 그대로 서빙되었습니다. **새 Next.js 소스 폴더를 만들면 이 목록에 반드시 넣으십시오**
   - ⚠️ `.vercelignore`는 gitignore 문법이라 패턴이 **하위 모든 깊이에 적용**됩니다. `*.py`가 그 예로, 파이썬으로 서버 함수를 쓰면 `api/foo.py`가 조용히 업로드에서 빠집니다
   - `voca/` 는 제외 목록에 없지만 `*.py`·`.streamlit/`·`.venv/`·`requirements.txt` 가 각각 걸려 **`voca/index.html` 만** 배포됩니다
-- Production URL: https://homepage-dwkim.vercel.app (앨범: `/album`, 게시판: `/board`, 테트리스: `/tetris`, 알카노이드: `/arkanoid`, 지뢰찾기: `/minesweeper`, 챗봇: `/chat`, OCR: `/ocr`, 영단어: `/voca`, 스도쿠: `/sudoku`, 로드 러너: `/lode-runner`)
+- Production URL: https://homepage-dwkim.vercel.app (앨범: `/album`, 게시판: `/board`, 테트리스: `/tetris`, 알카노이드: `/arkanoid`, 지뢰찾기: `/minesweeper`, 챗봇: `/chat`, OCR: `/ocr`, 영단어: `/voca`, 스도쿠: `/sudoku`, 로드 러너: `/lode-runner`, MQTT: `/mqtt`)
 
 ## Data Pipeline (레거시 — 현재 프론트에서 미사용)
 
@@ -77,23 +80,23 @@ Korean-language personal start page (시작 페이지) with weather and todo lis
 - **One external JS dependency** — Supabase loaded from CDN (`@supabase/supabase-js@2`) for auth only
 - Light theme (CSS custom properties for consistent tokens) — warm ivory (Cursor 스타일, `DESIGN.md` 참조)
 - Responsive: 메인+사이드바 2열 → 1열 (768px breakpoint)
-- **형제 페이지**: `chat/index.html` (`/chat` 챗봇) — 같은 방식(순수 HTML/CSS/JS, CDN supabase-js, `DESIGN.md` 토큰). 빌드 도구를 쓰지 않으며 홈페이지와 Supabase 세션을 공유합니다
+- **형제 페이지**: `chat/index.html` (`/chat` 챗봇), `mqtt/index.html` (`/mqtt` 센서 대시보드) — 같은 방식(순수 HTML/CSS/JS, CDN supabase-js, `DESIGN.md` 토큰). 빌드 도구를 쓰지 않으며 홈페이지와 Supabase 세션을 공유합니다
 - **상단 배너**: 모바일에서 **고정하지 않고 흐릅니다** (2026-10-18 결정). base 규칙이 media 블록보다
   먼저 오도록 정리했고, `.wrap`의 모바일 여백은 현재 화면 기준으로 유지합니다
   (`docs/adr/0004-mobile-banner.md`)
 
 ### 공유 SiteNav module (`shared/`)
 
-서브 페이지 8곳(`chat`·`ocr`·`voca`·`sudoku`·`lode-runner` + 테트리스·알카노이드·지뢰찾기)의 상단 내비게이션은
+서브 페이지 9곳(`chat`·`ocr`·`voca`·`sudoku`·`lode-runner`·`mqtt` + 테트리스·알카노이드·지뢰찾기)의 상단 내비게이션은
 `shared/sitenav.mjs` + `shared/sitenav.css` **한 벌**입니다. 홈 `index.html`의 `.nav`는
 드롭다운 메뉴·포커스 모드·로그인 모달을 가진 별도 변형이라 의도적으로 제외했습니다
 (`docs/adr/0001-sitenav-scope-and-delivery.md`, `GLOSSARY.md`).
 
 - **왼쪽 햄버거는 바로가기 메뉴를 엽니다** (2026-11-09 변경 — 그전에는 홈으로 이동). 항목은
-  `SITE_MENU` 상수에 있고 홈 드롭다운과 같은 구성(날씨·할 일·앱 8종)입니다. 날씨·할 일은
+  `SITE_MENU` 상수에 있고 홈 드롭다운과 같은 구성(날씨·할 일·앱 11종)입니다. 날씨·할 일은
   `/#weather-card`·`/#todo-card` 로 이동해 홈의 해당 카드로 스크롤합니다. 메뉴가 열리면 햄버거가
   X 로 바뀌고, 바깥 클릭·Escape·항목 클릭으로 닫힙니다. 메뉴 맨 위가 **홈(`/`)** 이고,
-  그 아래 날씨·할 일·앱 8종이 이어집니다
+  그 아래 날씨·할 일·앱 11종이 이어집니다
 - **문 아이콘은 누르면 문짝이 열립니다** (2026-11-09) — 문짝(`<g class="door-leaf">`)이 힌지(x=3)를 축으로
   `scaleX(0.5)` 로 0.2s 동안 좁아진 뒤, 그때 실제 동작(서브 앱은 뒤로 가기/홈, 게시판·앨범은 앱 닫기)이
   실행됩니다. JS 의 `setTimeout(…, 200)` 과 CSS 의 `transition: transform 0.2s` 를 맞춰야 합니다.
@@ -121,7 +124,7 @@ Korean-language personal start page (시작 페이지) with weather and todo lis
   (경로 y 를 0.5 내려 중심을 맞춤), 모바일 14px. 실측 기준 bbox·잉크 중심이 같아야 합니다
   (1280px·DPR2: 막대 (57,40)-(90,73) / SVG 동일). 세 곳(`index.html`·`shared/sitenav.css`·`moment/src/index.css`)이
   같은 방식·같은 좌표를 써야 X 모양이 일치합니다
-- **인증 게이트는 메뉴에 없습니다** — 챗봇·학습·OCR 은 대상 페이지가 각자 로그인 게이트를
+- **인증 게이트는 메뉴에 없습니다** — 챗봇·학습·OCR·MQTT 는 대상 페이지가 각자 로그인 게이트를
   그립니다 (홈은 로그인 모달을 열기 위해 `data-auth` 로 막습니다)
 - ⚠️ `applyLoggedIn` 이 `root.innerHTML` 을 다시 그리므로 **바인딩에서 노드를 잡아 두면 안 됩니다.**
   `setLoggedIn` 뒤에는 잡아 둔 참조가 떨어진 노드라 메뉴가 조용히 죽습니다 (2026-11-09 실제 발생).
@@ -140,7 +143,7 @@ Korean-language personal start page (시작 페이지) with weather and todo lis
 
 ### 세션 module (`shared/session.mjs`)
 
-네 페이지(`index`·`chat`·`ocr`·`voca`)의 Supabase 부트스트랩·세션 상태·토큰 주입·로그인 플래그는
+다섯 페이지(`index`·`chat`·`ocr`·`voca`·`mqtt`)의 Supabase 부트스트랩·세션 상태·토큰 주입·로그인 플래그는
 `shared/session.mjs` **한 곳**이 소유합니다 (`docs/adr/0002-session-module.md`, `GLOSSARY.md`).
 
 - 페이지 스크립트는 classic inline script 이고 module 은 deferred 입니다 → 각 페이지는
@@ -221,6 +224,21 @@ velog 스타일 글 게시판. 앨범과 **별도 앱**이고 데이터도 분�
 - ⚠️ 본문 개행은 `remark-breaks` 가 담당합니다 — 빼면 한 번 누른 엔터가 `<br>` 이 되지 않습니다.
 - ⚠️ 상단 내비는 `shared/` 가 아니라 **복사본**입니다. 메뉴를 고치면 `shared/`·`moment/`·`board-src/` 세 곳을 함께 보십시오.
 - 상세(에디터·이미지 업로드·문 아이콘 동작·라우트): `.claude/rules/apps/board.md`
+
+## MQTT 대시보드 — `/mqtt`
+
+라즈베리파이가 MQTT 브로커에서 받은 ESP32-S3 센서 메시지를 **배치 JSON**으로 POST하면 Supabase 에
+저장하고, `/mqtt` 정적 페이지가 Realtime 으로 표시합니다. Pi 로컬 대시보드
+(`esc1492/mqtt-dashboard`, Flask+SSE+SQLite)의 프론트를 Supabase Realtime 으로 옮긴 것입니다.
+빌드 도구가 없습니다(정적 UI + Vercel 함수).
+
+- 엔드포인트: `POST /api/mqtt-ingest` + `X-Ingest-Token` — 검증·정규화는 `server/mqtt-core.mjs`(순수).
+- 중복 키는 **`(topic, recorded_at_ms)`** 입니다. `recorded_at` 은 초 단위라 부적합합니다.
+- 환경변수: `MQTT_INGEST_TOKEN` · `SUPABASE_SERVICE_ROLE_KEY` — **추가·변경 후 Redeploy 필수.**
+- Supabase: `mqtt_messages` 테이블 · `mqtt_latest` 뷰 · `mqtt_series` RPC · RLS(인증 사용자 SELECT) · Realtime INSERT 구독.
+- ⚠️ 자산 참조는 **절대 경로**(`/mqtt/...`)입니다 — `/mqtt`(슬래시 없음)로 열면 상대 경로가 루트로
+  풀려 CSS·JS 가 404 나고 "불러오는 중"에서 멈춥니다 (2026-12-02 실제 발생 → `0eeca22`).
+- 상세(배치 계약·스키마·차트 버킷·함정·검증): `.claude/rules/apps/mqtt.md`
 
 ## 테트리스 — `/tetris`
 
@@ -303,7 +321,7 @@ Streamlit 판(`voca/*.py`, 보관용)을 Vercel 로 옮겼습니다. 서버 `api
 
 ## 서버 공유 seam — `server/`
 
-세 함수(`api/chat.js`·`api/ocr.js`·`api/voca.js`)의 공통 관심사는 `server/`에 있습니다
+네 함수(`api/chat.js`·`api/ocr.js`·`api/voca.js`·`api/mqtt-ingest.js`)의 공통 관심사는 `server/`에 있습니다
 (`docs/adr/0005-server-seam.md`, `GLOSSARY.md`).
 
 | module | 역할 |
@@ -314,6 +332,7 @@ Streamlit 판(`voca/*.py`, 보관용)을 Vercel 로 옮겼습니다. 서버 `api
 | `server/chat-core.mjs` | `textFromEvent` (SSE → 텍스트) |
 | `server/ocr-core.mjs` | `decodeHeader` · `yRange` · `groupLines` · `extractText` · `pickLanguages` · `chunkText` |
 | `server/voca-core.mjs` | `sheetIdFromUrl` · `quoteTitle` · `colLetter` · `cleanRows` · `orderOps` · `normalizeCells` · `normalizeRows` · `descendingRows` |
+| `server/mqtt-core.mjs` | `parseBatch`(배치 검증·device/metric 파생) · `verifyIngestToken` · `SUPPORTED_SCHEMA_VERSION` |
 
 - 오류 응답은 **JSON `{ error }` 하나**입니다. chat 도 더 이상 평문 오류를 보내지 않습니다
 - 인증 실패는 **401(토큰 없음·무효) / 502(Supabase 연결·응답 실패)** 로 구분합니다
@@ -406,7 +425,7 @@ Drop:
 
 ## No Tests / No Lint / No CI Tests
 
-정적 페이지(`index.html`·`chat/`·`ocr/`·`voca/`·`sudoku/`·`lode-runner/`)에는 테스트·linter·빌드가 없습니다. 브라우저에서 바로 확인합니다.
+정적 페이지(`index.html`·`chat/`·`ocr/`·`voca/`·`sudoku/`·`lode-runner/`·`mqtt/`)에는 테스트·linter·빌드가 없습니다. 브라우저에서 바로 확인합니다.
 
 - **빌드 5곳**: `moment/`(Vite) · `board-src/`(Vite) · `tetris-src/`·`arkanoid-src/`·`minesweeper-src/`(Next). 다섯 곳 모두 **산출물을 커밋**하므로 소스를 고치면 해당 앱 카드의 명령으로 재빌드해야 합니다.
 - **테스트**: 루트 `npm test`(`shared/*`·`server/*`·`sudoku/*`·`lode-runner/*`), 게임 3종과 `board-src/`·`moment/` 각자 `npm test`.
