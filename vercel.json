@@ -25,6 +25,8 @@
     { "source": "/sudoku", "destination": "/sudoku/index" },
     { "source": "/sudoku/:path*", "destination": "/sudoku/index" },
     { "source": "/lode-runner", "destination": "/lode-runner/index" },
-    { "source": "/lode-runner/:path*", "destination": "/lode-runner/index" }
+    { "source": "/lode-runner/:path*", "destination": "/lode-runner/index" },
+    { "source": "/mqtt", "destination": "/mqtt/index" },
+    { "source": "/mqtt/:path*", "destination": "/mqtt/index" }
   ]
 }

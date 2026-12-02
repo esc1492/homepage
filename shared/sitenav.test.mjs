@@ -38,6 +38,7 @@ test('renderNav 의 바로가기 메뉴는 앱 목록 전체를 담는다', () =
     '/ocr',
     '/album',
     '/board',
+    '/mqtt',
     '/tetris',
     '/arkanoid',
     '/minesweeper',

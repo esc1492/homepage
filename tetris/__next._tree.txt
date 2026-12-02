@@ -1,2 +1,2 @@
 :HL["/tetris/_next/static/chunks/3pmu3p2a16pc-.css","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":4176,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":4256,"slots":null}}},"staleTime":300,"buildId":"JAE2WrjVtZjKMWmZi9iv_"}
+0:{"tree":{"name":"","param":null,"prefetchHints":4176,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":4256,"slots":null}}},"staleTime":300,"buildId":"tLEa3NTeS5CiiqfNVhW8Q"}

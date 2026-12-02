@@ -14,6 +14,7 @@ const MENU = [
       { icon: "🔍", title: "OCR", desc: "이미지 텍스트 추출", href: "/ocr" },
       { icon: "📷", title: "앨범", desc: "사진 게시판", href: "/album" },
       { icon: "📝", title: "게시판", desc: "나의 관심사 글쓰기", href: "/board" },
+      { icon: "📡", title: "MQTT", desc: "온도·습도·릴레이 대시보드", href: "/mqtt" },
     ],
   },
   {
