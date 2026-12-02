@@ -24,14 +24,20 @@ async function insertRows(rows) {
 
   let res;
   try {
+    const headers = {
+      apikey: serviceKey,
+      "content-type": "application/json",
+      Prefer: "resolution=ignore-duplicates,return=minimal",
+    };
+    // 레거시 service_role 키(JWT)는 Authorization 도 함께 보냅니다.
+    // 새 Secret key(sb_secret_…)는 apikey 헤더만으로 인증합니다.
+    if (!serviceKey.startsWith("sb_secret_")) {
+      headers.Authorization = `Bearer ${serviceKey}`;
+    }
+
     res = await fetch(url, {
       method: "POST",
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-        "content-type": "application/json",
-        Prefer: "resolution=ignore-duplicates,return=minimal",
-      },
+      headers,
       body: JSON.stringify(rows),
     });
   } catch {
