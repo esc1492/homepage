@@ -73,15 +73,6 @@ function MarkdownEditor({ value, onChange, onUploadImage, disabled = false }) {
     const textarea = textareaRef.current;
     const captured = uploadState.current;
     uploadState.current = null;
-    let state = textarea
-      ? readState(textarea)
-      : { value, selectionStart: value.length, selectionEnd: value.length };
-    if (captured) {
-      // 선택기는 커서를 흔들 수 있으므로, 열기 직전 위치를 우선합니다.
-      const start = Math.min(captured.selectionStart, state.value.length);
-      const end = Math.min(captured.selectionEnd, state.value.length);
-      state = { value: state.value, selectionStart: start, selectionEnd: end };
-    }
 
     setUploading(true);
     setError("");
@@ -89,13 +80,29 @@ function MarkdownEditor({ value, onChange, onUploadImage, disabled = false }) {
       for (const file of files) {
         const url = await onUploadImage(file);
         const alt = file.name.replace(/\.[^.]+$/, "");
+
+        // 업로드가 끝난 시점의 본문/커서를 기준으로 끼워 넣습니다. 업로드 중에
+        // 입력한 내용을 열기 직전 스냅샷으로 덮어쓰지 않기 위해서입니다.
+        let state = textarea
+          ? readState(textarea)
+          : { value, selectionStart: value.length, selectionEnd: value.length };
+        if (captured && state.value === captured.value) {
+          // 본문이 그대로면 사용자가 편집하지 않았으므로, 선택기가 흔들었을 수 있는
+          // 커서 대신 열기 직전 위치를 씁니다.
+          state = {
+            value: state.value,
+            selectionStart: Math.min(captured.selectionStart, state.value.length),
+            selectionEnd: Math.min(captured.selectionEnd, state.value.length),
+          };
+        }
+
         const needsNewline =
           state.selectionStart > 0 && state.value[state.selectionStart - 1] !== "\n";
         const prefix = needsNewline ? "\n" : "";
-        state = insertAtCursor(state, prefix + "![" + alt + "](" + url + ")\n");
-        onChange(state.value);
+        const next = insertAtCursor(state, prefix + "![" + alt + "](" + url + ")\n");
+        pendingSelection.current = [next.selectionStart, next.selectionEnd];
+        onChange(next.value);
       }
-      pendingSelection.current = [state.selectionStart, state.selectionEnd];
     } catch (err) {
       console.error("이미지 업로드 실패:", err);
       setError("이미지를 올리지 못했어요. 잠시 후 다시 시도해 주세요.");
