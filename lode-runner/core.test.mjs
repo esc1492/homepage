@@ -284,6 +284,53 @@ test("guard still in the hole when it refills dies", () => {
   assert.equal(g.score, 150, "가둔 75 + 죽은 75");
 });
 
+test("buried guard respawns at the top right away so the level's count is kept", () => {
+  const rows = blank();
+  floorRow(rows, 5);
+  rows[4][10] = TILE.PLAYER;
+  rows[4][20] = TILE.ENEMY; // 이 레벨의 경비병 수 = 1
+  const g = new Game(rows, { rng: () => 0 }); // 항상 가장 왼쪽 빈 열
+  const idx = 5 * 28 + 9;
+  assert.equal(g.guards.length, 1);
+
+  const gen = g.guardGen;
+  g.guards[0].c = 9; g.guards[0].r = 5; g.guards[0].x = 9; // 구멍에 가둔 상태
+  g.holes.set(idx, { refillAt: HOLE_MS, dugAt: 0 });
+  g.time = HOLE_MS; // 메워지는 순간
+  g.updateHoles();
+  assert.equal(g.guards.length, 1, "죽은 만큼 즉시 다시 등장합니다");
+  assert.equal(g.guards[0].r, 0, "화면 맨 윗줄에서 등장합니다");
+  assert.equal(g.guards[0].c, 0, "rng 가 고른 빈 열");
+  assert.equal(g.score, 75);
+  assert.ok(g.guardGen > gen, "그리는 쪽이 화면 상태를 다시 만들 수 있어야 합니다");
+
+  // 새로 등장한 경비병을 또 가두면 다시 충원됩니다 — 수는 계속 1
+  g.guards[0].c = 9; g.guards[0].r = 5; g.guards[0].x = 9;
+  g.holes.set(idx, { refillAt: 10000, dugAt: 5000 });
+  g.time = 10000;
+  g.updateHoles();
+  assert.equal(g.guards.length, 1);
+  assert.equal(g.guards[0].r, 0);
+  assert.equal(g.score, 150);
+});
+
+test("respawn only uses an open cell on the top row", () => {
+  const rows = blank();
+  for (let c = 0; c < 28; c++) rows[0][c] = TILE.SOLID;
+  rows[0][13] = TILE.EMPTY;
+  floorRow(rows, 5);
+  rows[4][10] = TILE.PLAYER;
+  rows[4][20] = TILE.ENEMY;
+  const g = new Game(rows, { rng: () => 0.99 });
+  g.guards[0].c = 9; g.guards[0].r = 5; g.guards[0].x = 9;
+  g.holes.set(5 * 28 + 9, { refillAt: HOLE_MS, dugAt: 0 });
+  g.time = HOLE_MS;
+  g.updateHoles();
+  assert.equal(g.guards.length, 1);
+  assert.equal(g.guards[0].c, 13, "막힌 칸을 건너뛰고 빈 열로 등장합니다");
+  assert.equal(g.guards[0].r, 0);
+});
+
 test("player trapped in a bottom hole cannot climb out", () => {
   const rows = blank();
   floorRow(rows, 15); // 아래가 막힌 바닥 구멍

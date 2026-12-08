@@ -186,6 +186,7 @@ let highScore = Number(localStorage.getItem("lodeRunnerHigh") || 0);
 // phase 는 한 칸 이동할 때마다 뒤집힙니다 — 서 있는 동안에는 STAND 자세로 멈춥니다.
 let visPlayer = { x: 0, y: 0, phase: 0, pr: 0, moving: false, dir: 1 };
 let visGuards = [];
+let visGuardGen = -1;
 
 const keys = Object.create(null);
 let digQueued = 0;
@@ -590,6 +591,7 @@ function loadLevel(index, { lives = 5, score = 0 } = {}) {
   game = new Game(levels[index].tiles, { level: index + 1, lives, score });
   visPlayer = { x: game.player.c, y: game.player.r, phase: 0, pr: game.player.r, moving: false, dir: 1 };
   visGuards = game.guards.map((g) => ({ x: g.c, y: g.r, phase: 0, pr: g.r, moving: false, dir: 1 }));
+  visGuardGen = game.guardGen;
   advancing = false;
   goldCelebrated = false;
   elideOverlay();
@@ -703,10 +705,12 @@ function frame(now) {
 
     // 화면 위치·동작 갱신 — 동작은 실제로 이동한 거리에 비례해 넘어갑니다
     trackVis(visPlayer, game.player, dt);
-    // 경비병이 구멍에 갇혀 죽으면 core 의 배열에서 빠지므로 인덱스 짝이 어긋납니다. 그대로 두면
-    // 살아 있는 경비병이 죽은 경비병의 위치를 물려받아 **바닥 아래에 그려지는** 것처럼 보였습니다
-    // (2026-11-16 실제 발생). 개수가 달라지면 다시 만듭니다.
-    if (visGuards.length !== game.guards.length) {
+    // 경비병이 구멍에 갇혀 죽거나 상단에서 재등장하면 core 의 배열 구성이 바뀝니다. 즉시 재등장이라
+    // 개수는 그대로일 수 있으므로 개수가 아니라 세대(guardGen)로 판정합니다. 개수만 보던 때는 살아
+    // 있는 경비병이 죽은 경비병의 화면 위치를 물려받아 **바닥 아래로 빠지는** 것처럼 보였습니다
+    // (2026-11-16 실제 발생).
+    if (visGuardGen !== game.guardGen) {
+      visGuardGen = game.guardGen;
       visGuards = game.guards.map((g) => ({ x: g.c, y: g.r, phase: 0, pr: g.r, moving: false, dir: 1 }));
     }
     for (let i = 0; i < game.guards.length; i++) {

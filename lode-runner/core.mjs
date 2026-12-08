@@ -89,11 +89,12 @@ function makeChar(c, r) {
 }
 
 export class Game {
-  constructor(levelMap, { lives = 5, level = 1, score = 0 } = {}) {
+  constructor(levelMap, { lives = 5, level = 1, score = 0, rng = Math.random } = {}) {
     this.map = levelMap;
     this.level = level;
     this.lives = lives;
     this.score = score;
+    this.rng = rng; // 재등장 열 선택 — 테스트에서 고정하려고 주입할 수 있습니다
     this.reset();
   }
 
@@ -105,6 +106,13 @@ export class Game {
     this.revealed = false;
     this.player = makeChar(p.player.c, p.player.r);
     this.guards = p.guards.map((g) => makeChar(g.c, g.r));
+    // 레벨 데이터의 ENEMY 마커 수가 유지해야 할 경비병 수입니다. 한 마리가 구멍에 묻혀
+    // 죽으면 화면 맨 윗줄에서 즉시 다시 등장해 이 수를 채웁니다 (원작 방식).
+    this.guardTarget = p.guards.length;
+    this.spawnMarkers = p.guards;
+    // 경비병 배열의 구성이 바뀔 때마다(사망·재등장·리셋) 올립니다. 재등장이 즉시라 개수가 그대로일
+    // 수 있어서, 그리는 쪽(index.html)은 개수가 아니라 이 값으로 화면 상태를 다시 만듭니다.
+    this.guardGen = (this.guardGen || 0) + 1;
     this.holes = new Map();
     this.time = 0;
     this.pendingDig = null;
@@ -423,6 +431,7 @@ export class Game {
   }
 
   updateHoles() {
+    let died = 0;
     for (const [idx, h] of [...this.holes]) {
       const c = idx % W;
       const r = (idx / W) | 0;
@@ -431,7 +440,7 @@ export class Game {
         h.crushed = true;
         if (this.player.c === c && this.player.r === r) this.killPlayer();
         for (const g of this.guards) {
-          if (!g.dead && g.c === c && g.r === r) { g.dead = true; this.score += SCORE_GUARD; }
+          if (!g.dead && g.c === c && g.r === r) { g.dead = true; this.score += SCORE_GUARD; died++; }
         }
       }
       if (this.time >= h.refillAt) {
@@ -440,11 +449,30 @@ export class Game {
         // 벽돌 속에 남아 아래 칸으로 꺼지고, 경비병은 아예 살아 버립니다 (2026-11-16 실제 발생).
         if (this.player.c === c && this.player.r === r) this.killPlayer();
         for (const g of this.guards) {
-          if (!g.dead && g.c === c && g.r === r) { g.dead = true; this.score += SCORE_GUARD; }
+          if (!g.dead && g.c === c && g.r === r) { g.dead = true; this.score += SCORE_GUARD; died++; }
         }
       }
     }
     if (this.guards.some((g) => g.dead)) this.guards = this.guards.filter((g) => !g.dead);
+    // 묻힌 경비병은 즉시 화면 맨 윗줄에서 다시 등장해 레벨의 경비병 수를 유지합니다 (원작 방식).
+    // 가둘 때마다 +75 를 주므로 재등장한 경비병을 또 가두면 점수도 계속 들어갑니다 — 원작과 같습니다.
+    let spawns = died;
+    while (spawns > 0 && this.guards.length < this.guardTarget) { this.spawnGuard(); spawns--; }
+    if (died > 0) this.guardGen++;
+  }
+
+  // 화면 맨 윗줄(0행)의 빈 칸 중 무작위 열에서 새 경비병을 만듭니다. 0행이 전부 막힌 레벨이
+  // 생기면 원래 스폰 마커 자리로 대신합니다 (지금 17개 레벨은 모두 빈 열이 있습니다).
+  spawnGuard() {
+    const cols = [];
+    for (let c = 0; c < W; c++) if (this.tiles[c] === TILE.EMPTY) cols.push(c);
+    if (cols.length) {
+      const c = cols[Math.min(cols.length - 1, Math.floor(this.rng() * cols.length))];
+      this.guards.push(makeChar(c, 0));
+      return;
+    }
+    const marker = this.spawnMarkers[0];
+    if (marker) this.guards.push(makeChar(marker.c, marker.r));
   }
 
   checkContact() {
