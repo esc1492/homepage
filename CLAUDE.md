@@ -66,6 +66,7 @@ Korean-language personal start page (시작 페이지) with weather and todo lis
   - `minesweeper-src/` 는 2026-10-08 에 뒤늦게 추가했습니다 — 빠져 있는 동안 소스가 `/minesweeper-src/...` 로 그대로 서빙되었습니다. **새 Next.js 소스 폴더를 만들면 이 목록에 반드시 넣으십시오**
   - ⚠️ `.vercelignore`는 gitignore 문법이라 패턴이 **하위 모든 깊이에 적용**됩니다. `*.py`가 그 예로, 파이썬으로 서버 함수를 쓰면 `api/foo.py`가 조용히 업로드에서 빠집니다
   - `voca/` 는 제외 목록에 없지만 `*.py`·`.streamlit/`·`.venv/`·`requirements.txt` 가 각각 걸려 **`voca/index.html` 만** 배포됩니다
+- ⚠️ **Vercel CLI 배포(`vercel --prod` 등)는 git 이 아니라 로컬 작업 트리를 업로드합니다.** `.vercelignore` 에 없는 untracked 파일이 그대로 서빙됩니다 — 2026-12-02 루트의 untracked `app.json`(Expo EAS projectId)이 `/app.json` 으로 공개 서빙됐습니다. Git 기반 재배포로 내려갔지만 파일이 트리에 남아 있으면 CLI 배포 때 다시 올라가므로 `.vercelignore` 에 넣거나 지우십시오. Git 기반 배포(푸시)는 커밋된 내용만 올리므로 untracked 파일과 무관합니다
 - Production URL: https://homepage-dwkim.vercel.app (앨범: `/album`, 게시판: `/board`, 테트리스: `/tetris`, 알카노이드: `/arkanoid`, 지뢰찾기: `/minesweeper`, 챗봇: `/chat`, OCR: `/ocr`, 영단어: `/voca`, 스도쿠: `/sudoku`, 로드 러너: `/lode-runner`, MQTT: `/mqtt`)
 
 ## Data Pipeline (레거시 — 현재 프론트에서 미사용)
