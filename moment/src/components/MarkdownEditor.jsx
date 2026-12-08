@@ -38,11 +38,14 @@ function MarkdownEditor({ value, onChange, onUploadImage, disabled = false }) {
   const deferredValue = useDeferredValue(value);
 
   // 명령 실행 후 커서/선택 위치를 되돌려 놓습니다.
+  // ⚠️ preventScroll 이 없으면, 값이 교체되며 커서가 잠시 문서 끝에 가 있을 때
+  //    focus() 가 편집 상자를 맨 아래로 스크롤해 버립니다. 뒤따르는 setSelectionRange 는
+  //    커서만 되돌릴 뿐 스크롤을 따라오지 않습니다 (Chrome).
   useEffect(() => {
     const pending = pendingSelection.current;
     const textarea = textareaRef.current;
     if (!pending || !textarea) return;
-    textarea.focus();
+    textarea.focus({ preventScroll: true });
     textarea.setSelectionRange(pending[0], pending[1]);
     pendingSelection.current = null;
   }, [value]);
