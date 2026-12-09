@@ -130,6 +130,37 @@ X-Ingest-Token: <MQTT_INGEST_TOKEN>
 - "저장된 메시지" 수는 30초마다 head count 로 갱신하고, 나머지 KPI 는 5초마다 다시 그립니다.
 - 본문은 Vercel 함수 한도(4.5MB) 안에서만 받습니다. 배치 500건 제한과 함께 방어합니다.
 
+## 릴레이 명령 (홈페이지 → Pi → ESP32)
+
+`/mqtt` 페이지에서 ON/OFF를 누르면 Supabase `relay_commands` 에 pending 행이 생기고,
+Pi(`commands.py`)가 2초마다 `/api/mqtt-commands` 로 당겨가 MQTT로 발행합니다.
+Pi 는 Supabase 자격증명 없이 `MQTT_INGEST_TOKEN` 하나만 사용합니다.
+
+```text
+/mqtt 토글 ──INSERT(RLS own)──▶ relay_commands (pending)
+                                      ▲
+Pi ──GET /api/mqtt-commands───────────┘  pending → sent 선점
+   └─ publish esp32-s3/relay/1/set "ON"
+      ESP32 상태 회신 확인 → POST /api/mqtt-commands/ack
+                                      │
+/mqtt ◀── Realtime INSERT/UPDATE ─────┘
+```
+
+- 마이그레이션: `docs/migrations/2026-12-09-relay-commands.sql`
+  (`relay_commands` 테이블 + RLS + Realtime publication).
+- `GET /api/mqtt-commands?device=esp32-s3` — `x-ingest-token` 검증 후, 만료된 pending 을
+  `expired` 로 정리하고 남은 pending 을 `sent` 로 선점(PATCH, `status=eq.pending`)해 반환합니다.
+  조건부 PATCH 라 동시 호출에도 같은 명령을 두 번 반환하지 않습니다.
+- `POST /api/mqtt-commands/ack` — `{id, status: acked|failed|expired, result_state, detail}`.
+  같은 ack 재전송에 안전(idempotent)합니다.
+- 형식 검증은 `server/relay-core.mjs`(순수, 네트워크 없음), 테스트는
+  `server/relay-core.test.mjs`.
+- 페이지: 로그인 사용자만 INSERT/자신의 행 SELECT(RLS). 명령이 pending/sent 인 동안
+  버튼을 비활성화하고 상태를 표시하며, Realtime UPDATE 로 acked/failed 토스트를 띄웁니다.
+  테이블이 아직 없어도 초기 조회는 `data || []` 로 조용히 무시됩니다.
+- Pi 쪽은 `MQTT_COMMAND_URL` 설정 후 `sudo systemctl restart mqtt-dashboard`.
+  토큰은 `MQTT_EXPORT_TOKEN` 을 재사용하고, ack URL 기본값은 `<url>/ack` 입니다.
+
 ## 검증
 
 ```bash

@@ -58,6 +58,10 @@ var state = {
   channel: null,
 };
 
+var relayCommands = new Map(); // "device/relay" -> 최신 명령 행
+var sendingCommands = new Set(); // 요청 전송 중인 "device/relay"
+var commandChannel = null;
+
 /* ------------------------------- 포매팅 helpers ------------------------------ */
 
 function fmtTime(epoch) {
@@ -103,6 +107,12 @@ function parseJson(text) {
   } catch {
     return null;
   }
+}
+
+// Pi → ESP32 명령 토픽(esp32-s3/relay/1/set)은 센서 데이터가 아닙니다.
+// Pi 는 이미 무시하지만, 규칙 적용 전에 저장된 행이 mqtt_latest 에 남을 수 있습니다.
+function isCommandTopic(topic) {
+  return typeof topic === "string" && /\/relay\/[^/]+\/set$/.test(topic);
 }
 
 function toRecord(row) {
@@ -195,6 +205,93 @@ function isStateOn(rec) {
   return false;
 }
 
+/* ------------------------------ 릴레이 명령 ------------------------------ */
+
+var COMMAND_LABELS = {
+  pending: "명령 대기",
+  sent: "전달 중",
+  acked: "완료",
+  failed: "실패",
+  expired: "만료",
+};
+
+// 늦게 도착한 이벤트가 완료 상태를 되돌리지 않도록 상태 순위를 둡니다.
+var COMMAND_RANK = { pending: 0, sent: 1, acked: 2, failed: 2, expired: 2 };
+
+function relayOf(metric) {
+  if (typeof metric !== "string" || !metric.startsWith("relay/")) return null;
+  var relay = metric.slice("relay/".length);
+  return /^[1-9][0-9]?$/.test(relay) ? relay : null;
+}
+
+function relayKey(device, relay) {
+  return device + "/" + relay;
+}
+
+// Pi 가 오프라인이면 sent 상태로 남으므로, 일정 시간이 지나면 버튼을 다시 엽니다.
+var COMMAND_ACTIVE_MS = 45000;
+var COMMAND_STATUS_MS = 90000;
+
+function isCommandActive(cmd) {
+  if (!cmd || (cmd.status !== "pending" && cmd.status !== "sent")) return false;
+  var at = Date.parse(cmd.requested_at || "");
+  return !Number.isFinite(at) || Date.now() - at < COMMAND_ACTIVE_MS;
+}
+
+function isCommandRecent(cmd) {
+  if (!cmd) return false;
+  if (isCommandActive(cmd)) return true;
+  var at = Date.parse(cmd.acked_at || cmd.requested_at || "");
+  return Number.isFinite(at) && Date.now() - at < COMMAND_STATUS_MS;
+}
+
+function noteCommand(row) {
+  if (!row || !row.device || row.relay === undefined || row.relay === null) return;
+
+  var key = relayKey(row.device, String(row.relay));
+  var current = relayCommands.get(key);
+
+  if (current && current.id === row.id) {
+    if ((COMMAND_RANK[row.status] || 0) < (COMMAND_RANK[current.status] || 0)) {
+      return;
+    }
+  }
+
+  relayCommands.set(key, row);
+  scheduleRender();
+}
+
+async function sendRelayCommand(device, relay, action) {
+  if (!state.client) return;
+
+  var key = relayKey(device, relay);
+  if (sendingCommands.has(key) || isCommandActive(relayCommands.get(key))) return;
+
+  sendingCommands.add(key);
+  scheduleRender();
+
+  try {
+    var res = await state.client
+      .from("relay_commands")
+      .insert({ device: device, relay: String(relay), action: action })
+      .select()
+      .single();
+
+    if (res.error) {
+      showToast("명령을 보내지 못했습니다: " + res.error.message);
+      return;
+    }
+
+    noteCommand(res.data);
+    showToast("릴레이 " + relay + " " + action + " 명령을 보냈습니다.");
+  } catch (error) {
+    showToast("명령을 보내지 못했습니다.");
+  } finally {
+    sendingCommands.delete(key);
+    scheduleRender();
+  }
+}
+
 function buildDeviceCard(device, metrics) {
   var card = document.createElement("article");
   card.className = "topic-card device-card";
@@ -256,6 +353,44 @@ function buildDeviceCard(device, metrics) {
     topicEl.textContent = rec.topic;
 
     tile.append(label, valueEl, topicEl);
+
+    var relay = relayOf(metric);
+    if (relay && rec.device) {
+      var key = relayKey(rec.device, relay);
+      var command = relayCommands.get(key);
+      var busy = isCommandActive(command) || sendingCommands.has(key);
+
+      var actions = document.createElement("div");
+      actions.className = "relay-actions";
+
+      ["ON", "OFF"].forEach(function (action) {
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "relay-btn";
+        button.textContent = action;
+        button.disabled = busy;
+        button.setAttribute(
+          "aria-label",
+          "릴레이 " + relay + " " + action + " 명령 보내기",
+        );
+        button.addEventListener("click", function () {
+          sendRelayCommand(rec.device, relay, action);
+        });
+        actions.appendChild(button);
+      });
+
+      if (isCommandRecent(command)) {
+        var statusEl = document.createElement("span");
+        statusEl.className = "relay-status";
+        statusEl.dataset.state = command.status;
+        statusEl.textContent = COMMAND_LABELS[command.status] || command.status;
+        actions.appendChild(statusEl);
+      }
+
+      tile.classList.add("metric-relay");
+      tile.appendChild(actions);
+    }
+
     grid.appendChild(tile);
   });
 
@@ -381,6 +516,8 @@ function renderAll() {
 /* ------------------------------- 레코드 반영 ------------------------------- */
 
 function noteRecord(rec) {
+  if (isCommandTopic(rec.topic)) return;
+
   var current = state.latest.get(rec.topic);
   if (!current || rec.ts_epoch >= current.ts_epoch) {
     state.latest.set(rec.topic, rec);
@@ -398,6 +535,7 @@ function noteRecord(rec) {
 
 function applyRecord(rec) {
   if (!rec || rec.id === null || rec.id === undefined) return;
+  if (isCommandTopic(rec.topic)) return;
 
   var isNew = !state.seen.has(rec.id);
   state.seen.add(rec.id);
@@ -842,16 +980,27 @@ async function loadInitial() {
       state.client
         .from("mqtt_messages")
         .select("id", { count: "exact", head: true }),
+      state.client
+        .from("relay_commands")
+        .select("*")
+        .order("requested_at", { ascending: false })
+        .limit(20),
     ]);
 
-    var latestRows = results[0].data || [];
-    var historyRows = results[1].data || [];
+    var latestRows = (results[0].data || []).filter(function (row) {
+      return !isCommandTopic(row.topic);
+    });
+    var historyRows = (results[1].data || []).filter(function (row) {
+      return !isCommandTopic(row.topic);
+    });
     var count = results[2].count;
+    var commandRows = results[3].data || [];
 
     latestRows.forEach(function (row) {
       noteRecord(toRecord(row));
     });
     seedHistory(historyRows.map(toRecord));
+    commandRows.forEach(noteCommand);
     if (typeof count === "number") state.total = count;
 
     renderAll();
@@ -895,6 +1044,36 @@ function subscribe() {
     });
 }
 
+function subscribeCommands() {
+  if (!state.client || commandChannel) return;
+
+  commandChannel = state.client
+    .channel("mqtt-relay-commands")
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "relay_commands" },
+      function (payload) {
+        if (payload && payload.new) noteCommand(payload.new);
+
+        if (
+          payload &&
+          payload.eventType === "UPDATE" &&
+          payload.new &&
+          (payload.new.status === "acked" || payload.new.status === "failed")
+        ) {
+          var ok = payload.new.status === "acked";
+          showToast(
+            "릴레이 " +
+              payload.new.relay +
+              (ok ? " 명령 완료" : " 명령 실패") +
+              (payload.new.detail ? " (" + payload.new.detail + ")" : ""),
+          );
+        }
+      },
+    )
+    .subscribe();
+}
+
 /* --------------------------------- 시작/정지 -------------------------------- */
 
 var timers = [];
@@ -910,6 +1089,7 @@ function start() {
 
   setLive(false);
   subscribe();
+  subscribeCommands();
   loadInitial();
 
   timers.push(setInterval(refreshCount, COUNT_REFRESH_MS));
@@ -929,6 +1109,14 @@ function stop() {
     state.client.removeChannel(state.channel);
   }
   state.channel = null;
+
+  if (commandChannel && state.client) {
+    state.client.removeChannel(commandChannel);
+  }
+  commandChannel = null;
+  relayCommands.clear();
+  sendingCommands.clear();
+
   state.client = null;
 
   timers.forEach(clearInterval);

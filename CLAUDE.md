@@ -234,6 +234,9 @@ velog 스타일 글 게시판. 앨범과 **별도 앱**이고 데이터도 분�
 빌드 도구가 없습니다(정적 UI + Vercel 함수).
 
 - 엔드포인트: `POST /api/mqtt-ingest` + `X-Ingest-Token` — 검증·정규화는 `server/mqtt-core.mjs`(순수).
+- 릴레이 제어: 페이지가 `relay_commands` 에 INSERT(로그인 사용자) → Pi 가 2초마다
+  `GET /api/mqtt-commands` 로 당겨가 MQTT 발행 → `POST /api/mqtt-commands/ack` 로 결과 보고.
+  검증은 `server/relay-core.mjs`, 마이그레이션은 `docs/migrations/2026-12-09-relay-commands.sql`.
 - 중복 키는 **`(topic, recorded_at_ms)`** 입니다. `recorded_at` 은 초 단위라 부적합합니다.
 - 환경변수: `MQTT_INGEST_TOKEN` · `SUPABASE_SERVICE_ROLE_KEY` — **추가·변경 후 Redeploy 필수.**
 - Supabase: `mqtt_messages` 테이블 · `mqtt_latest` 뷰 · `mqtt_series` RPC · RLS(인증 사용자 SELECT) · Realtime INSERT 구독.
@@ -334,6 +337,7 @@ Streamlit 판(`voca/*.py`, 보관용)을 Vercel 로 옮겼습니다. 서버 `api
 | `server/ocr-core.mjs` | `decodeHeader` · `yRange` · `groupLines` · `extractText` · `pickLanguages` · `chunkText` |
 | `server/voca-core.mjs` | `sheetIdFromUrl` · `quoteTitle` · `colLetter` · `cleanRows` · `orderOps` · `normalizeCells` · `normalizeRows` · `descendingRows` |
 | `server/mqtt-core.mjs` | `parseBatch`(배치 검증·device/metric 파생) · `verifyIngestToken` · `SUPPORTED_SCHEMA_VERSION` |
+| `server/relay-core.mjs` | `normalizeDevice` · `normalizeRelay` · `normalizeAction` · `commandTopic` · `parseAck` |
 
 - 오류 응답은 **JSON `{ error }` 하나**입니다. chat 도 더 이상 평문 오류를 보내지 않습니다
 - 인증 실패는 **401(토큰 없음·무효) / 502(Supabase 연결·응답 실패)** 로 구분합니다
