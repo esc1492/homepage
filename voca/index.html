@@ -136,6 +136,24 @@
     margin-bottom: 4px;
   }
 
+  /* ── 접이식 패널 ───────────────────────────────── */
+  .collapsible {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows .22s ease;
+  }
+
+  .collapsible.open { grid-template-rows: 1fr; }
+  .collapsible > .collapsible-inner { overflow: hidden; }
+  .collapsible > .collapsible-inner > .toolbar { margin-top: 10px; }
+
+  .chev { display: inline-block; transition: transform .22s ease; }
+  [aria-expanded="true"] .chev { transform: rotate(180deg); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .collapsible, .chev { transition: none; }
+  }
+
   /* ── 탭 ────────────────────────────────────────── */
   .tabs {
     display: flex;
@@ -334,24 +352,41 @@
 
   <main id="main" class="hidden">
     <div class="toolbar">
-      <div class="field">
-        <label for="sheetUrl">Google Sheets URL</label>
-        <input type="text" id="sheetUrl" spellcheck="false">
-      </div>
       <div class="field narrow">
         <label for="wsSelect">워크시트</label>
         <select id="wsSelect"></select>
       </div>
+      <button type="button" id="newWsToggle" aria-expanded="false" aria-controls="newWsPanel">
+        ➕ 새 시트 <span class="chev" aria-hidden="true">▾</span>
+      </button>
+      <button type="button" id="sheetUrlToggle" aria-expanded="false" aria-controls="sheetUrlPanel">
+        🔗 시트 URL <span class="chev" aria-hidden="true">▾</span>
+      </button>
       <button type="button" id="reloadBtn">🔄 새로고침</button>
     </div>
 
-    <div class="toolbar">
-      <div class="field narrow">
-        <label for="newWsName">새 워크시트 이름</label>
-        <input type="text" id="newWsName" placeholder="시트2" spellcheck="false">
+    <div class="collapsible" id="newWsPanel">
+      <div class="collapsible-inner">
+        <div class="toolbar">
+          <div class="field narrow">
+            <label for="newWsName">새 워크시트 이름</label>
+            <input type="text" id="newWsName" placeholder="시트2" spellcheck="false">
+          </div>
+          <button type="button" id="createWsBtn">➕ 새 시트 생성</button>
+          <span class="note" id="wsList"></span>
+        </div>
       </div>
-      <button type="button" id="createWsBtn">➕ 새 시트 생성</button>
-      <span class="note" id="wsList"></span>
+    </div>
+
+    <div class="collapsible" id="sheetUrlPanel">
+      <div class="collapsible-inner">
+        <div class="toolbar">
+          <div class="field">
+            <label for="sheetUrl">Google Sheets URL</label>
+            <input type="text" id="sheetUrl" spellcheck="false">
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="tabs">
@@ -492,6 +527,12 @@
   function showApp(){
     gateEl.classList.add('hidden');
     mainEl.classList.remove('hidden');
+  }
+
+  /** select 는 브라우저마다 기본 높이가 달라, 같은 줄 버튼(저장 버튼과 같은 스타일)의 실제 높이에 맞춥니다. */
+  function syncSelectHeight(){
+    var h = document.getElementById('reloadBtn').offsetHeight;
+    if (h) wsSelectEl.style.height = h + 'px';
   }
 
   function setStatus(message, kind){
@@ -1025,6 +1066,32 @@
     });
   });
 
+  // ── 접이식 패널 ─────────────────────────────────
+  /** 버튼 하나로 패널을 토글합니다. 접힌 동안 내부 컨트롤은 inert 로 탭 포커스에서 제외합니다. */
+  function bindToggle(buttonId, panelId, onOpen){
+    var button = document.getElementById(buttonId);
+    var panel = document.getElementById(panelId);
+    var inner = panel.querySelector('.collapsible-inner');
+    inner.inert = true;
+
+    button.addEventListener('click', function(){
+      var open = !panel.classList.contains('open');
+      panel.classList.toggle('open', open);
+      button.setAttribute('aria-expanded', open ? 'true' : 'false');
+      inner.inert = !open;
+      if (open){
+        if (onOpen) onOpen();
+      } else if (inner.contains(document.activeElement)){
+        button.focus();
+      }
+    });
+  }
+
+  bindToggle('newWsToggle', 'newWsPanel', function(){ newWsNameEl.focus(); });
+  bindToggle('sheetUrlToggle', 'sheetUrlPanel', function(){ sheetUrlEl.focus(); });
+
+  window.addEventListener('resize', syncSelectHeight);
+
   sheetUrlEl.value = DEFAULT_SHEET_URL;
 
   sheetUrlEl.addEventListener('change', function(){
@@ -1115,6 +1182,7 @@
       if (!session){ showGate(); return; }
 
       showApp();
+      syncSelectHeight();
       run('시트를 불러오는 중입니다...', async function(){
         await loadWorksheets();
         await loadSheet();
