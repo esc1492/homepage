@@ -809,17 +809,17 @@
       lines.push('기존 행 ' + sheetRows.length + '개를 시트에서 지웁니다.');
       lines.push('지운 기존 행은 되돌릴 수 없습니다.');
     }
-    if (addedToDrop.length) lines.push('추가 행 ' + addedToDrop.length + '개를 버립니다.');
-    lines.push('계속할까요?');
+    if (addedToDrop.length) lines.push('추가한 행 ' + addedToDrop.length + '개를 삭제하시겠습니까?');
+    if (!addedToDrop.length) lines.push('계속할까요?');
     if (!confirm(lines.join('\n'))) return;
 
-    // 체크한 추가 행은 아직 시트에 없으므로 화면에서 먼저 덜어 냅니다.
+    // 체크한 추가 행은 아직 시트에 없으므로 화면에서 먼저 삭제합니다.
     addedRows = addedRows.filter(function(_, index){ return !removedAdded[index]; });
     removedAdded = {};
     renderSheet();
 
     if (!sheetRows.length){
-      setStatus('추가 행 ' + addedToDrop.length + '개를 버렸습니다.', 'ok');
+      setStatus('추가한 행 ' + addedToDrop.length + '개를 삭제했습니다.', 'ok');
       return;
     }
 
@@ -834,7 +834,7 @@
     addedRows = pendingAdded;
     renderSheet();
     setStatus('기존 행 ' + applied + '개를 지웠습니다.' +
-      (addedToDrop.length ? ' 추가 행 ' + addedToDrop.length + '개를 버렸습니다.' : ''), 'ok');
+      (addedToDrop.length ? ' 추가한 행 ' + addedToDrop.length + '개를 삭제했습니다.' : ''), 'ok');
   }
 
   async function saveSheet(){
