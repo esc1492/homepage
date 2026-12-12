@@ -888,6 +888,7 @@
     var thead = el('thead');
     var headRow = el('tr');
     headRow.appendChild(el('th', null, ' '));
+    headRow.appendChild(el('th', null, '#'));
     snapshot.header.forEach(function(name, index){
       headRow.appendChild(el('th', null, name || ('열 ' + (index + 1))));
     });
@@ -909,6 +910,8 @@
       });
       tick.appendChild(box);
       tr.appendChild(tick);
+
+      tr.appendChild(el('td', 'idx', String(rowIndex + 1)));
 
       row.forEach(function(value, colIndex){
         var hidden = (colIndex === 0 && hideFirstEl.checked)
