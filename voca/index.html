@@ -887,7 +887,7 @@
     var table = el('table', 'grid');
     var thead = el('thead');
     var headRow = el('tr');
-    headRow.appendChild(el('th', null, ' '));
+    headRow.appendChild(el('th', null, '선택'));
     headRow.appendChild(el('th', null, '#'));
     snapshot.header.forEach(function(name, index){
       headRow.appendChild(el('th', null, name || ('열 ' + (index + 1))));
