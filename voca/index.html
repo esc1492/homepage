@@ -1065,8 +1065,8 @@
     tab.addEventListener('click', function(){
       document.querySelectorAll('.tab').forEach(function(other){ other.classList.remove('active'); });
       tab.classList.add('active');
-      ['edit', 'append', 'study', 'import'].forEach(function(name){
-        document.getElementById('pane-' + name).classList.toggle('hidden', name !== tab.dataset.tab);
+      document.querySelectorAll('.pane').forEach(function(pane){
+        pane.classList.toggle('hidden', pane.id !== 'pane-' + tab.dataset.tab);
       });
       setStatus('');
     });
