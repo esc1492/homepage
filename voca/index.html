@@ -708,7 +708,7 @@
     var tbody = el('tbody');
     snapshot.rows.forEach(function(row, rowIndex){
       var tr = el('tr');
-      tr.appendChild(el('td', 'idx', String(rowIndex + 2)));
+      tr.appendChild(el('td', 'idx', String(rowIndex + 1)));
       row.forEach(function(value){
         var td = el('td');
         var input = el('input', 'cell');
@@ -823,7 +823,7 @@
       tick.appendChild(box);
       tr.appendChild(tick);
 
-      tr.appendChild(el('td', 'idx', String(sheetRow)));
+      tr.appendChild(el('td', 'idx', String(rowIndex + 1)));
       row.forEach(function(value){ tr.appendChild(el('td', 'text', value)); });
       tbody.appendChild(tr);
     });
@@ -844,7 +844,7 @@
       tick.appendChild(box);
       tr.appendChild(tick);
 
-      tr.appendChild(el('td', 'idx', String(snapshot.rows.length + addedIndex + 2)));
+      tr.appendChild(el('td', 'idx', String(snapshot.rows.length + addedIndex + 1)));
 
       row.forEach(function(value, colIndex){
         var td = el('td');
