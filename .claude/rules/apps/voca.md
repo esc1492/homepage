@@ -34,7 +34,7 @@ POST /api/voca?sheet=<url>&ws=<name>  → { applied: {...} }     본문 = { ops:
 POST /api/voca?extract=1              → { words: [...] }       본문 = 텍스트
 ```
 
-`ops` 는 넷입니다 — `createSheet`(title·headers, 이름이 중복이면 409) · `update`(cells `[{row, col, value}]`, 1-based) · `delete`(rows, 순서 무관) · `append`(rows). 서버가 **고정 순서**로 적용합니다: `createSheet` → `delete`(내림차순) → `update` → `append`. 원본의 탭별 처리 순서와 같습니다 (탭 2 는 삭제 먼저, 추가 나중).
+`ops` 는 넷입니다 — `createSheet`(title·headers, 이름이 중복이면 409) · `update`(cells `[{row, col, value}]`, 1-based) · `delete`(rows, 순서 무관) · `append`(rows). 서버가 **고정 순서**로 적용합니다: `createSheet` → `delete`(내림차순) → `update` → `append`. 원본의 처리 순서와 같습니다 (삭제 먼저, 추가 나중).
 
 ## 원본에서 바꾼 것
 
@@ -45,10 +45,12 @@ POST /api/voca?extract=1              → { words: [...] }       본문 = 텍스
 | 쓰기 호출 | 변경 셀마다 `update_cell` (30셀=30회) | `values.batchUpdate` 등 1회 | Sheets 한도는 분당 쓰기 60회 |
 | 구글 인증 | gspread + google-auth (파이썬) | `node:crypto` 로 JWT 직접 서명 | `*.py` 때문에 파이썬 함수가 배포에서 빠집니다. **새 의존성 0** |
 | scope | `spreadsheets` + `drive.readonly` | `spreadsheets` 만 | Drive API 를 쓰지 않습니다 (`open_by_key`·`worksheets()` 는 Sheets API v4) |
-| 탭 2 기존 행 | 편집 가능해 보이나 저장되지 않고 버려짐 | **읽기 전용** + 안내 문구 | 데이터 손실로 보이는 것을 막습니다 |
-| 탭 2 빈 행 | 전부 빈 행도 추가 | 걸러냄 | 탭 4 와 같은 규칙 |
-| CSV | 저장 전 편집이 반영 안 된 값 | 화면에 보이는 값 | 내려받기가 보이는 것과 같아야 합니다 |
+| 빈 추가 행 | 전부 빈 행도 추가 | 걸러냄 | 텍스트 가져오기와 같은 규칙 |
 | 워크시트 선택 | 목록 + '직접 입력' 모드 | 목록만 | 원본에서도 없는 이름은 오류만 냈습니다 |
+
+편집 탭과 행 추가 탭은 **편집 탭 하나로 통합**했습니다 (2026-12-12). 같은 표에서 셀을 고치고,
+아래에 행을 추가하고, 체크한 행을 지웁니다. 미저장 셀 편집이 있으면 `행 삭제`를 막고 먼저 저장을
+요구하며, 저장해도 아직 지우지 않은 체크는 유지됩니다.
 
 ## 그대로 옮긴 것
 
@@ -56,7 +58,7 @@ POST /api/voca?extract=1              → { words: [...] }       본문 = 텍스
 - **삭제 인덱스** — 1-based 시트 행 번호이고 **큰 행부터** 지웁니다 (작은 행을 먼저 지우면 뒤가 밀려 엉뚱한 행이 지워집니다)
 - **`valueInputOption`** — 셀 수정·헤더 쓰기는 gspread `update(raw=True)` 이므로 `RAW`, 행 추가는 `sheets.py` 가 `USER_ENTERED` 를 명시하므로 `USER_ENTERED`. `RAW` 는 `3/4` 를 문자열로, `USER_ENTERED` 는 날짜로 해석합니다
 - **`append` 에 `insertDataOption` 을 보내지 않음** — 원본(gspread `append_row`)도 안 보내 API 기본값 `OVERWRITE` 로 동작했습니다
-- **탭 3(학습)은 시트에 아무것도 쓰지 않습니다** — 가리기와 체크박스는 화면 상태입니다
+- **학습 탭은 시트에 아무것도 쓰지 않습니다** — 가리기와 체크박스는 화면 상태입니다
 - **단어 추출 프롬프트는 `app.py` 것을 그대로** 옮겼습니다. 응답에 `thinking` 블록이 먼저 오므로 `text` 블록만 뽑습니다 (실측 확인)
 
 ## 환경변수
