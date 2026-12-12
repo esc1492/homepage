@@ -60,10 +60,11 @@ Korean-language personal start page (시작 페이지) with weather and todo lis
   - `rewrites`는 파일시스템 조회 **이후**에 적용되므로 `/tetris/_next/...` 같은 실제 자산은 가로채이지 않습니다
     - 이 성질 때문에 **없는 경로도 200 이 나옵니다** — `/voca/app.py` 는 404 가 아니라 `/voca/index` 로 폴백한 HTML(200)입니다. 배포에 실렸는지 확인할 때 상태 코드만 보면 오판합니다. 본문·`content-length` 를 확실히 없는 경로와 대조하십시오 (2026-09-23 실제로 오판할 뻔했습니다)
     - `/album/`(슬래시)은 `/album` 으로 **308 리다이렉트**됩니다 (`cleanUrls`). `curl` 은 기본적으로 리다이렉트를 따라가지 않으므로 **`-L` 없이 확인하면 빈 응답을 검사하고 "미반영"으로 오판**합니다 (2026-10-11 실제로 오판했습니다)
+    - 배포본과 소스를 **바이트로 비교할 때 `$(curl …)` 을 쓰지 마십시오** — 명령 치환이 끝 개행을 지워 정상 배포도 "DIFFERS" 로 보입니다. `curl -o /tmp/x` 로 받아 `cmp`·`diff` 로 비교하십시오 (2026-12-12 오진)
   - ⚠️ **SPA 는 열어둔 탭이 옛 번들을 계속 돌립니다** — SPA 내부 이동은 문서를 다시 받지 않으므로, 배포해도 `/album`·`/tetris`·`/arkanoid`·`/minesweeper` 탭은 **새로고침 전까지 이전 JS 를 실행**합니다. 서버에서 `/album` 을 새로 받아보는 "배포 확인"은 **열어둔 탭과 무관**합니다 — 화면과 배포본이 다르면 새로고침이 먼저입니다 (`cache-control: public, max-age=0, must-revalidate` 이므로 **새로고침 한 번이면 충분**하고 강제 새로고침은 불필요합니다)
     - 2026-10-11 실제 발생 — 배포 4분 뒤 안드로이드 폰에서 올린 HEIC 가 변환되지 않고 `.heic` 로 저장됐고(옛 번들), 2분 뒤 **같은 폰**에서 올린 건 정상 변환됐습니다. 저장된 확장자가 곧 실행 중이던 코드의 증거입니다
-- `.vercelignore`가 `moment/`·`tetris-src/`·`arkanoid-src/`·`minesweeper-src/`를 제외 — 서빙되는 것은 빌드 산출물 `album/`·`tetris/`·`arkanoid/`·`minesweeper/`뿐
-  - `minesweeper-src/` 는 2026-10-08 에 뒤늦게 추가했습니다 — 빠져 있는 동안 소스가 `/minesweeper-src/...` 로 그대로 서빙되었습니다. **새 Next.js 소스 폴더를 만들면 이 목록에 반드시 넣으십시오**
+- `.vercelignore`가 `moment/`·`board-src/`·`tetris-src/`·`arkanoid-src/`·`minesweeper-src/`를 제외 — 서빙되는 것은 빌드 산출물 `album/`·`board/`·`tetris/`·`arkanoid/`·`minesweeper/`뿐
+  - `minesweeper-src/` 는 2026-10-08 에 뒤늦게 추가했습니다 — 빠져 있는 동안 소스가 `/minesweeper-src/...` 로 그대로 서빙되었습니다. **새 소스 폴더(빌드 산출물을 서빙하는)를 만들면 이 목록에 반드시 넣으십시오**
   - ⚠️ `.vercelignore`는 gitignore 문법이라 패턴이 **하위 모든 깊이에 적용**됩니다. `*.py`가 그 예로, 파이썬으로 서버 함수를 쓰면 `api/foo.py`가 조용히 업로드에서 빠집니다
   - `voca/` 는 제외 목록에 없지만 `*.py`·`.streamlit/`·`.venv/`·`requirements.txt` 가 각각 걸려 **`voca/index.html` 만** 배포됩니다
 - ⚠️ **Vercel CLI 배포(`vercel --prod` 등)는 git 이 아니라 로컬 작업 트리를 업로드합니다.** `.vercelignore` 에 없는 untracked 파일이 그대로 서빙됩니다 — 2026-12-02 루트의 untracked `app.json`(Expo EAS projectId)이 `/app.json` 으로 공개 서빙됐습니다. Git 기반 재배포로 내려갔지만 파일이 트리에 남아 있으면 CLI 배포 때 다시 올라가므로 `.vercelignore` 에 넣거나 지우십시오. Git 기반 배포(푸시)는 커밋된 내용만 올리므로 untracked 파일과 무관합니다
@@ -76,7 +77,7 @@ Korean-language personal start page (시작 페이지) with weather and todo lis
 
 ## Frontend Architecture
 
-- **Single file**: `index.html` (~1270 lines)
+- **Single file**: `index.html` (~1450 lines)
 - **No framework, no build step** — pure HTML/CSS/JS
 - **One external JS dependency** — Supabase loaded from CDN (`@supabase/supabase-js@2`) for auth only
 - Light theme (CSS custom properties for consistent tokens) — warm ivory (Cursor 스타일, `DESIGN.md` 참조)
@@ -140,7 +141,7 @@ Korean-language personal start page (시작 페이지) with weather and todo lis
   **복사본은 gitignore 대상이므로 원본은 항상 `shared/`입니다**
 - **앨범(`moment/`)은 이 module 을 쓰지 않습니다** — 자체 `components/SiteNav.jsx` 가 같은 메뉴를
   `MENU` 상수로 **복사**해 갖고 있습니다. 한쪽을 고치면 다른 쪽도 보십시오
-- 테스트: `node --test shared/sitenav.test.mjs` (view-model·메뉴 목록 5개)
+- 테스트: `node --test shared/sitenav.test.mjs` (view-model·메뉴 목록 10개)
 
 ### 세션 module (`shared/session.mjs`)
 
@@ -287,7 +288,7 @@ C64 판 Lode Runner 를 재현한 게임. **소스 = 서빙**(`lode-runner/index
 `lode-runner/levels/levels.json`)이라 빌드·서버·인증이 없습니다. 17개 레벨은 ClassicReload 의
 C64 에뮬레이터 RAM(`$6000`)에서 추출한 원판 보드입니다.
 
-- 테스트: `node --test lode-runner/core.test.mjs` (17개). 루트 `npm test` 에도 포함됩니다.
+- 테스트: `node --test lode-runner/core.test.mjs` (29개). 루트 `npm test` 에도 포함됩니다.
 - 사운드는 **패미컴 판 사운드트랙**(`lode-runner/audio/` 5개)입니다 — C64 판 재현과 계열이 다르지만 동완님 결정(2026-11-17). 상세: `.claude/rules/apps/lode-runner.md`
 - `core.mjs` 는 DOM·브라우저 API 를 import 하지 않습니다 — `sudoku/core.mjs` 와 같은 원칙입니다.
 - ⚠️ 자산 참조는 **절대 경로**(`/lode-runner/...`)입니다 — `/lode-runner`(슬래시 없음)로 열렸을 때 상대 경로가 루트로 풀립니다.
@@ -325,7 +326,7 @@ Streamlit 판(`voca/*.py`, 보관용)을 Vercel 로 옮겼습니다. 서버 `api
 
 ## 서버 공유 seam — `server/`
 
-네 함수(`api/chat.js`·`api/ocr.js`·`api/voca.js`·`api/mqtt-ingest.js`)의 공통 관심사는 `server/`에 있습니다
+여섯 함수(`api/chat.js`·`api/ocr.js`·`api/voca.js`·`api/mqtt-ingest.js`·`api/mqtt-commands.js`·`api/mqtt-commands/ack.js`)의 공통 관심사는 `server/`에 있습니다
 (`docs/adr/0005-server-seam.md`, `GLOSSARY.md`).
 
 | module | 역할 |
